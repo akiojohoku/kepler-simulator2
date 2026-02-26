@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ケプラーの法則シミュレーター</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%;
+  background: #030810;
+  color: #c8e0ff;
+  font-family: monospace;
+  overflow: hidden;
+}
+
+/* ===== 全体レイアウト ===== */
+#app {
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+}
+
+/* ===== ヘッダー ===== */
+#hdr {
+  flex-shrink: 0;
+  height: 44px;
+  background: linear-gradient(90deg, #030810, #071428);
+  border-bottom: 1px solid #0d2040;
+  display: flex; align-items: center; padding: 0 16px; gap: 12px;
+}
+#hdr h1 { font-size: 15px; letter-spacing: 3px; color: #00d4ff; font-weight: bold; }
+.sub { font-size: 9px; color: #3a5070; letter-spacing: 1px; }
+.srow { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 50%;
+  background: #7fff7f; box-shadow: 0 0 6px #7fff7f;
+  animation: blink 1.4s ease-in-out infinite; }
+.dot.off { background: #ff6b35; box-shadow: 0 0 6px #ff6b35; animation: none; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+#stlbl { font-size: 10px; color: #3a5070; }
+
+/* ===== メイン（サイドバー＋キャンバス） ===== */
+#body {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: row;
+}
+
+/* ===== サイドバー ===== */
+#sidebar {
+  flex-shrink: 0;
+  width: 280px;
+  background: #06101e;
+  border-right: 1px solid #0d2040;
+  display: flex; flex-direction: column;
+  overflow-y: auto; padding: 14px 12px; gap: 14px;
+}
+
+/* セクションラベル */
+.slbl {
+  font-size: 8px; font-weight: bold; letter-spacing: 2px;
+  color: #00d4ff; text-transform: uppercase;
+  border-bottom: 1px solid #0d2040; padding-bottom: 4px; margin-bottom: 8px;
+}
+
+/* ボタン行 */
+.brow { display: flex; gap: 8px; }
+.btn {
+  flex: 1; font-size: 11px; font-weight: bold; letter-spacing: 1px;
+  padding: 10px 4px; text-align: center;
+  border-radius: 3px; cursor: pointer;
+  border: 1px solid #00d4ff;
+  background: rgba(0,212,255,.1); color: #00d4ff;
+  transition: background .15s;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.btn:hover { background: rgba(0,212,255,.22); }
+.btn:active { background: rgba(0,212,255,.4); }
+.btn.d { border-color: #ff6b35; color: #ff6b35; background: rgba(255,107,53,.08); }
+.btn.d:hover { background: rgba(255,107,53,.2); }
+.btn.d:active { background: rgba(255,107,53,.35); }
+
+/* パラメータ行 */
+.prm { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.prm label { font-size: 9px; color: #3a5070; }
+.val { font-size: 13px; color: #00d4ff; font-weight: bold; margin: 2px 0; }
+
+input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 4px;
+  background: #0d2040; border-radius: 2px;
+  cursor: pointer; margin: 4px 0;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #00d4ff; cursor: pointer;
+  box-shadow: 0 0 6px rgba(0,212,255,.6);
+}
+input[type=range]::-moz-range-thumb {
+  width: 16px; height: 16px; border: none;
+  border-radius: 50%; background: #00d4ff;
+}
+.warn { font-size: 9px; color: #ff6b35; min-height: 12px; }
+
+/* 角度プレビュー */
+#awrap { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+
+/* 軌道要素テーブル */
+.kdata {
+  background: #040c18; border: 1px solid #0d2040;
+  border-radius: 2px; padding: 8px;
+}
+.krow {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 4px 0; border-bottom: 1px solid #0a1828; gap: 4px;
+}
+.krow:last-child { border-bottom: none; }
+.kl { font-size: 9px; color: #3a5070; white-space: nowrap; }
+.kv { font-size: 10px; color: #7fff7f; text-align: right; font-weight: bold; }
+.kv.big { color: #00d4ff; font-size: 11px; }
+
+/* ===== キャンバスエリア ===== */
+#carea {
+  flex: 1; min-width: 0;
+  position: relative;
+  background: #030810;
+  overflow: hidden;
+}
+canvas#main { display: block; position: absolute; top: 0; left: 0; }
+.ov {
+  position: absolute; top: 10px; right: 12px;
+  font-size: 9px; color: #1e3a5f; line-height: 1.8;
+  text-align: right; pointer-events: none;
+}
+.lbar {
+  position: absolute; bottom: 10px; left: 50%;
+  transform: translateX(-50%); display: flex; gap: 6px;
+}
+.lpill {
+  font-size: 8px; padding: 3px 8px; letter-spacing: 1px;
+  border: 1px solid #7fff7f; color: #7fff7f;
+  background: rgba(3,8,16,.9);
+}
+
+/* ===== スマホ対応: 縦並び ===== */
+@media (max-width: 700px) {
+  html, body { overflow: auto; }
+  #app { height: auto; overflow: visible; }
+  #body { flex-direction: column; height: auto; }
+  #sidebar {
+    width: 100%; border-right: none;
+    border-bottom: 1px solid #0d2040;
+    padding: 10px;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  #sidebar .full { grid-column: 1 / -1; }
+  #carea { width: 100%; aspect-ratio: 1/1; min-height: 300px; position: relative; }
+  canvas#main { position: absolute; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ヘッダー -->
+  <div id="hdr">
+    <div>
+      <h1>KEPLER SIMULATOR</h1>
+      <div class="sub">ケプラーの法則 — 惑星軌道シミュレーター</div>
+    </div>
+    <div class="srow">
+      <div class="dot off" id="dot"></div>
+      <span id="stlbl">PAUSED</span>
+    </div>
+  </div>
+
+  <!-- メイン -->
+  <div id="body">
+
+    <!-- サイドバー -->
+    <div id="sidebar">
+
+      <div class="full">
+        <div class="slbl">制御</div>
+        <div class="brow">
+          <button class="btn" id="btnP">&#9654; PLAY</button>
+          <button class="btn d" id="btnR">&#8635; RESET</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="slbl">中心天体の質量</div>
+        <div class="prm">
+          <label>M (x10²⁴ kg) ― 太陽 ≈ 2000</label>
+          <div class="val" id="vM">500</div>
+          <input type="range" id="sM" min="50" max="3000" value="500" step="50">
+        </div>
+      </div>
+
+      <div>
+        <div class="slbl">初期距離</div>
+        <div class="prm">
+          <label>r₀ (x10⁶ km)</label>
+          <div class="val" id="vR">250</div>
+          <input type="range" id="sR" min="50" max="500" value="250" step="10">
+        </div>
+      </div>
+
+      <div>
+        <div class="slbl">初速度</div>
+        <div class="prm">
+          <label>v₀ (km/s)</label>
+          <div class="val" id="vV">—</div>
+          <input type="range" id="sV" min="5" max="200" value="55" step="5">
+          <div class="warn" id="warnV"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="slbl">速度方向</div>
+        <div class="prm">
+          <label>θ° ― 0°=接線, 90°=動径外向き</label>
+          <div id="awrap">
+            <canvas id="aprev" width="50" height="50" style="flex-shrink:0;border:1px solid #0d2040;"></canvas>
+            <div style="flex:1">
+              <div class="val" id="vA">0°</div>
+              <input type="range" id="sA" min="0" max="359" value="0" step="1">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="full">
+        <div class="slbl">軌道要素（ケプラーの法則）</div>
+        <div class="kdata">
+          <div class="krow"><span class="kl">軌道周期 T</span><span class="kv big" id="kT">—</span></div>
+          <div class="krow"><span class="kl">長半径 a</span><span class="kv" id="kA">—</span></div>
+          <div class="krow"><span class="kl">離心率 e</span><span class="kv" id="kE">—</span></div>
+          <div class="krow"><span class="kl">近点 rₚ</span><span class="kv" id="kRp">—</span></div>
+          <div class="krow"><span class="kl">遠点 rₐ</span><span class="kv" id="kRa">—</span></div>
+          <div class="krow"><span class="kl">T²/a³</span><span class="kv" id="kK3">—</span></div>
+          <div class="krow"><span class="kl">経過時間</span><span class="kv" id="kTm">—</span></div>
+        </div>
+      </div>
+
+    </div><!-- /sidebar -->
+
+    <!-- キャンバス -->
+    <div id="carea">
+      <canvas id="main"></canvas>
+      <div class="ov">
+        <div style="color:#1a4a6a">第一法則: 楕円軌道</div>
+        <div style="color:#1a5a2a">第二法則: 面積速度一定</div>
+        <div style="color:#5a2a10">第三法則: T² ∝ a³</div>
+      </div>
+      <div class="lbar">
+        <div class="lpill">第一法則</div>
+        <div class="lpill">第二法則</div>
+        <div class="lpill">第三法則</div>
+      </div>
+    </div>
+
+  </div><!-- /body -->
+</div><!-- /app -->
+
+<script>
+(function() {
+'use strict';
+
+/* ---- ポリフィル ---- */
+if (!Math.hypot) Math.hypot = function(a,b){return Math.sqrt(a*a+b*b);};
+var RAF = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function(c){return setTimeout(c,16);};
+
+/* ---- 物理定数 ---- */
+var AU = 1.496e11, DS = 86400;
+var G  = 6.674e-11 * 1e24 * DS * DS / (AU*AU*AU);
+
+/* ---- 状態 ---- */
+var px, py, pvx, pvy, pvx0, pvy0, mass, simT, dtPF, secIv;
+var paused = true, orb = null, periA = 0, fixR = 1;
+var trail = [], sectors = [], lastST = -9999, TMAX = 1200;
+
+/* 星フィールド */
+var STARS = [];
+for (var si = 0; si < 150; si++)
+  STARS.push({rx:Math.random(), ry:Math.random(), s:Math.random()<.2?1.5:1});
+
+/* ---- ユーティリティ ---- */
+function $$(i) { return document.getElementById(i); }
+function st(i, v) { var e=$$(i); if(e) e.textContent=v; }
+
+/* ---- スケール（スライダー最大値から固定） ---- */
+function initScale() { fixR = (500e6*1000/AU) * 2.2; }
+
+/* ---- 速度 ---- */
+function vc(M, r) { return Math.sqrt(G*M/r); }
+function sv2v(sv) { return (sv/100) * 1000 * DS / AU; } /* sv/100 km/s → AU/day */
+
+/* ---- 軌道要素 ---- */
+function calcOrb(x, y, vx, vy, M) {
+  var mu = G*M, r = Math.hypot(x, y);
+  if (r < 1e-20) return null;
+  var v2 = vx*vx+vy*vy, eps = v2/2 - mu/r;
+  if (eps >= 0) return null;
+  var a = -mu/(2*eps), h = x*vy - y*vx;
+  var ex = vy*h/mu - x/r, ey = -vx*h/mu - y/r;
+  var e = Math.hypot(ex, ey);
+  if (e > 0.9999) return null;
+  var T = 2*Math.PI*Math.sqrt(a*a*a/mu);
+  return {a:a, e:e, T:T, rp:a*(1-e), ra:a*(1+e), pA:Math.atan2(ey,ex)};
+}
+
+/* ---- リセット ---- */
+function doReset() {
+  mass   = parseFloat($$('sM').value) || 500;
+  var r0km = (parseFloat($$('sR').value)||250) * 1e6;
+  var sv   = parseFloat($$('sV').value) || 55;
+  var deg  = parseFloat($$('sA').value) || 0;
+  var th   = deg * Math.PI / 180;
+  var r0   = r0km * 1000 / AU;
+  var vcv  = vc(mass, r0);
+  var vAU  = sv2v(sv);
+
+  px=r0; py=0;
+  pvx = vAU * Math.sin(th);
+  pvy = vAU * Math.cos(th);
+  pvx0=pvx; pvy0=pvy;
+  simT=0; trail=[{x:px,y:py}]; sectors=[]; lastST=-9999;
+
+  orb   = calcOrb(px, py, pvx, pvy, mass);
+  periA = orb ? orb.pA : 0;
+
+  if (orb) {
+    dtPF  = orb.T / (10 * 60);
+    secIv = orb.T / 12;
+  } else {
+    var m2 = G*mass;
+    dtPF  = r0 * Math.sqrt(r0/m2) / 60;
+    secIv = dtPF * 60;
+  }
+
+  st('vM', mass.toFixed(0));
+  st('vV', (sv/100).toFixed(2) + ' km/s  (Vc=' + (vcv*AU/DS/1000).toFixed(3) + ')');
+  st('vA', deg.toFixed(0) + '\u00b0');
+  st('vR', (parseFloat($$('sR').value)||250).toFixed(0));
+
+  var w = $$('warnV');
+  if (w) w.textContent = !orb
+    ? '\u26a0 双曲線軌道（脱出速度超過）'
+    : orb.e > 0.95 ? '\u26a0 高離心率軌道' : '';
+
+  drawAP(th);
+  updateUI();
+}
+
+/* ---- 角度プレビュー ---- */
+function drawAP(th) {
+  var cv = $$('aprev'); if (!cv) return;
+  var c  = cv.getContext('2d'); if (!c) return;
+  c.clearRect(0,0,50,50);
+  c.fillStyle='#030810'; c.fillRect(0,0,50,50);
+  c.beginPath(); c.arc(24,25,4,0,Math.PI*2); c.fillStyle='#ffcc40'; c.fill();
+  c.beginPath(); c.arc(43,25,4,0,Math.PI*2); c.fillStyle='#4090ff'; c.fill();
+  c.beginPath(); c.moveTo(43,10); c.lineTo(43,40);
+  c.strokeStyle='rgba(0,212,255,.3)'; c.lineWidth=1; c.stroke();
+  var sx=Math.sin(th), sy=-Math.cos(th);
+  var ex=43+sx*13, ey=25+sy*13;
+  c.beginPath(); c.moveTo(43,25); c.lineTo(ex,ey);
+  c.strokeStyle='#ff6b35'; c.lineWidth=2; c.stroke();
+  var a=Math.atan2(sy,sx);
+  c.beginPath(); c.moveTo(ex,ey);
+  c.lineTo(ex-7*Math.cos(a-.4), ey-7*Math.sin(a-.4));
+  c.lineTo(ex-7*Math.cos(a+.4), ey-7*Math.sin(a+.4));
+  c.closePath(); c.fillStyle='#ff6b35'; c.fill();
+}
+
+/* ---- UI更新 ---- */
+function updateUI() {
+  st('kTm', (simT/365.25).toFixed(3) + ' yr');
+  if (!orb) {
+    st('kT','双曲線軌道');
+    ['kA','kE','kRp','kRa','kK3'].forEach(function(i){st(i,'—');});
+    return;
+  }
+  st('kT',  (orb.T/365.25).toFixed(3)+' yr ('+orb.T.toFixed(0)+'d)');
+  st('kA',  (orb.a*AU/1e9).toFixed(2)+' ×10⁶ km');
+  st('kE',  orb.e.toFixed(4));
+  st('kRp', (orb.rp*AU/1e9).toFixed(2)+' ×10⁶ km');
+  st('kRa', (orb.ra*AU/1e9).toFixed(2)+' ×10⁶ km');
+  st('kK3', (orb.T*orb.T/(orb.a*orb.a*orb.a)).toExponential(3));
+}
+
+/* ---- 積分（Symplectic Euler） ---- */
+function integrate() {
+  var mu=G*mass, N=200, dt=dtPF/N;
+  var r2,r,r3,ax,ay,i;
+  for (i=0;i<N;i++) {
+    r2=px*px+py*py; r=Math.sqrt(r2);
+    if (r<1e-10) break;
+    r3=r2*r; ax=-mu*px/r3; ay=-mu*py/r3;
+    pvx+=ax*dt; pvy+=ay*dt; px+=pvx*dt; py+=pvy*dt;
+  }
+  simT += dtPF;
+  trail.push({x:px,y:py});
+  if (trail.length > TMAX) trail.shift();
+  if (sectors.length>0 && !sectors[sectors.length-1].cl)
+    sectors[sectors.length-1].p.push({x:px,y:py});
+  if (simT-lastST >= secIv) {
+    if (sectors.length>0) sectors[sectors.length-1].cl=true;
+    sectors.push({p:[{x:px,y:py}], cl:false});
+    if (sectors.length>9) sectors.shift();
+    lastST=simT;
+  }
+}
+
+/* ---- キャンバス ---- */
+var cv  = $$('main');
+var ctx = cv ? cv.getContext('2d') : null;
+
+function resizeCv() {
+  var el = $$('carea'); if (!el||!cv) return;
+  var w = el.offsetWidth, h = el.offsetHeight;
+  if (w>0 && h>0) { cv.width=w; cv.height=h; }
+}
+
+function w2s(wx,wy,sc,cx,cy) { return [cx+wx*sc, cy-wy*sc]; }
+
+function render() {
+  if (!ctx) return;
+  var W=cv.width, H=cv.height; if (!W||!H) return;
+
+  /* 背景 */
+  ctx.fillStyle='#030810'; ctx.fillRect(0,0,W,H);
+
+  /* 星 */
+  ctx.fillStyle='rgba(180,210,255,.45)';
+  for (var i=0;i<STARS.length;i++)
+    ctx.fillRect(STARS[i].rx*W, STARS[i].ry*H, STARS[i].s, STARS[i].s);
+
+  /* スケール */
+  var mR=fixR>.001?fixR:1, mg=55;
+  var sc=(Math.min(W,H)-mg*2)/2/mR;
+  var cx=W/2, cy=H/2;
+
+  /* グリッド円 */
+  ctx.strokeStyle='rgba(13,32,64,.8)'; ctx.lineWidth=1;
+  var gs=mR/4, gr;
+  for (gr=gs; gr<=mR*1.5; gr+=gs) {
+    ctx.beginPath(); ctx.arc(cx,cy,gr*sc,0,Math.PI*2); ctx.stroke();
+  }
+
+  /* 楕円軌道（理論値） */
+  if (orb) {
+    var oa=orb.a, ob=oa*Math.sqrt(1-orb.e*orb.e), ocf=oa*orb.e;
+    ctx.save();
+    ctx.translate(cx,cy); ctx.rotate(-periA); ctx.translate(-ocf*sc,0);
+    ctx.beginPath(); ctx.moveTo(oa*sc,0);
+    for (i=1;i<=120;i++) {
+      var tt=(i/120)*Math.PI*2;
+      ctx.lineTo(oa*sc*Math.cos(tt), ob*sc*Math.sin(tt));
+    }
+    ctx.closePath();
+    ctx.strokeStyle='rgba(0,212,255,.25)'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 面積扇形（第二法則） */
+  var sec, al, fs, ft, j;
+  for (i=0;i<sectors.length;i++) {
+    sec=sectors[i];
+    if (!sec.p || sec.p.length<2) continue;
+    al = 0.07 + (i/sectors.length)*0.15;
+    ctx.beginPath(); ctx.moveTo(cx,cy);
+    fs=w2s(sec.p[0].x,sec.p[0].y,sc,cx,cy); ctx.lineTo(fs[0],fs[1]);
+    for (j=1;j<sec.p.length;j++) {
+      ft=w2s(sec.p[j].x,sec.p[j].y,sc,cx,cy); ctx.lineTo(ft[0],ft[1]);
+    }
+    ctx.closePath();
+    ctx.fillStyle  ='rgba(127,255,127,'+al+')';
+    ctx.strokeStyle='rgba(127,255,127,'+(al*.5)+')';
+    ctx.lineWidth=0.8; ctx.fill(); ctx.stroke();
+  }
+
+  /* 軌跡 */
+  if (trail.length>1) {
+    for (i=1;i<trail.length;i++) {
+      var t0=w2s(trail[i-1].x,trail[i-1].y,sc,cx,cy);
+      var t1=w2s(trail[i].x,  trail[i].y,  sc,cx,cy);
+      var tp=i/trail.length;
+      ctx.beginPath(); ctx.moveTo(t0[0],t0[1]); ctx.lineTo(t1[0],t1[1]);
+      ctx.strokeStyle='rgba(0,180,255,'+(tp*.9)+')'; ctx.lineWidth=1.5; ctx.stroke();
+    }
+  }
+
+  /* 恒星グロー */
+  var sg=ctx.createRadialGradient(cx,cy,0,cx,cy,36);
+  sg.addColorStop(0,'rgba(255,240,140,1)');
+  sg.addColorStop(.4,'rgba(255,160,30,.6)');
+  sg.addColorStop(1,'rgba(255,80,0,0)');
+  ctx.beginPath(); ctx.arc(cx,cy,36,0,Math.PI*2); ctx.fillStyle=sg; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx,cy,9,0,Math.PI*2);  ctx.fillStyle='#fffde0'; ctx.fill();
+
+  /* 惑星 */
+  var sp=w2s(px,py,sc,cx,cy), spx=sp[0], spy=sp[1];
+
+  /* 動径ライン */
+  ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(spx,spy);
+  ctx.strokeStyle='rgba(40,70,120,.45)'; ctx.lineWidth=1;
+  ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
+
+  /* 距離ラベル */
+  var rn=Math.hypot(px,py);
+  ctx.fillStyle='rgba(80,130,180,.7)'; ctx.font='10px monospace';
+  ctx.fillText((rn*AU/1e9).toFixed(1)+' ×10⁶ km',
+               (cx+spx)/2+5, (cy+spy)/2-5);
+
+  /* 惑星グロー */
+  var pg=ctx.createRadialGradient(spx,spy,0,spx,spy,13);
+  pg.addColorStop(0,'#b0e0ff'); pg.addColorStop(.5,'#2060e0'); pg.addColorStop(1,'rgba(20,60,180,0)');
+  ctx.beginPath(); ctx.arc(spx,spy,13,0,Math.PI*2); ctx.fillStyle=pg; ctx.fill();
+  ctx.beginPath(); ctx.arc(spx,spy,5,0,Math.PI*2);  ctx.fillStyle='#d8f0ff'; ctx.fill();
+
+  /* 速度ベクトル（速さに比例） */
+  var spd=Math.hypot(pvx,pvy);
+  if (spd>1e-15) {
+    var vr=Math.hypot(pvx0,pvy0); if(vr<1e-15) vr=spd;
+    var al2=65*(spd/vr);
+    var ux=pvx/spd, uy=-pvy/spd;
+    var aex=spx+ux*al2, aey=spy+uy*al2;
+    ctx.beginPath(); ctx.moveTo(spx,spy); ctx.lineTo(aex,aey);
+    ctx.strokeStyle='rgba(255,100,40,.95)'; ctx.lineWidth=2.5; ctx.stroke();
+    var ang=Math.atan2(uy,ux), hs=Math.max(6,Math.min(13,al2*.22));
+    ctx.beginPath(); ctx.moveTo(aex,aey);
+    ctx.lineTo(aex-hs*Math.cos(ang-.4), aey-hs*Math.sin(ang-.4));
+    ctx.lineTo(aex-hs*Math.cos(ang+.4), aey-hs*Math.sin(ang+.4));
+    ctx.closePath(); ctx.fillStyle='rgba(255,100,40,.95)'; ctx.fill();
+    ctx.fillStyle='rgba(255,130,60,.9)'; ctx.font='10px monospace';
+    ctx.fillText('v='+(spd*AU/DS/1000).toFixed(2)+' km/s', spx+15, spy-13);
+  }
+}
+
+/* ---- メインループ ---- */
+function loop() {
+  if (!paused) { integrate(); updateUI(); }
+  render();
+  RAF(loop);
+}
+
+/* ---- 初期化 ---- */
+function init() {
+  initScale();
+  resizeCv();
+  setTimeout(resizeCv,50);
+  setTimeout(resizeCv,200);
+  window.addEventListener('resize', resizeCv);
+
+  ['sM','sV','sA','sR'].forEach(function(id) {
+    var e=$$(id); if(e) e.addEventListener('input', doReset);
+  });
+
+  var bp=$$('btnP');
+  if (bp) bp.addEventListener('click', function() {
+    paused=!paused;
+    this.textContent = paused ? '\u25b6 PLAY' : '\u23f8 PAUSE';
+    $$('dot').className = paused ? 'dot off' : 'dot';
+    st('stlbl', paused ? 'PAUSED' : 'RUNNING');
+  });
+
+  var br=$$('btnR');
+  if (br) br.addEventListener('click', function() {
+    doReset(); paused=true;
+    var bp2=$$('btnP'); if(bp2) bp2.textContent='\u25b6 PLAY';
+    $$('dot').className='dot off'; st('stlbl','PAUSED');
+  });
+
+  doReset();
+  RAF(loop);
+}
+
+if (document.readyState==='loading')
+  document.addEventListener('DOMContentLoaded', init);
+else
+  init();
+
+}());
+</script>
+</body>
+</html>
